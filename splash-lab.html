@@ -1,0 +1,743 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>小家 · 开屏实验</title>
+<style>
+:root{
+  --paper:#FFFDEF; --brown:#736249; --muted:#958F85; --accent:#E9A866;
+  --ink:#26221D; --serif:"SimSun","Songti SC","Noto Serif CJK SC",serif;
+  --ui:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;background:#e8e0d1;color:#584e41;font-family:var(--ui);overflow:hidden}
+[hidden]{display:none!important}
+.lab{height:100dvh;display:flex;flex-direction:column}
+.lab-bar{position:relative;z-index:20;display:flex;align-items:center;gap:16px;flex:none;min-height:60px;padding:10px 22px;background:rgba(255,253,239,.62);border-bottom:1px solid rgba(115,98,73,.13);backdrop-filter:blur(12px)}
+.lab-title{font-family:var(--serif);font-size:15px;letter-spacing:.1em;color:var(--brown);white-space:nowrap}
+.lab-title b{font-weight:600}
+.lab-tabs{display:flex;gap:3px;padding:3px;border-radius:999px;background:rgba(115,98,73,.09)}
+.lab-tabs button{border:0;background:transparent;padding:7px 15px;border-radius:999px;font:13px/1 var(--ui);color:var(--brown);cursor:pointer;white-space:nowrap}
+.lab-tabs button[aria-selected="true"]{background:var(--paper);color:#453F36;box-shadow:0 1px 4px rgba(80,60,40,.14)}
+.lab-under{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);white-space:nowrap}
+.lab-under .seg{display:flex;gap:2px;padding:2px;border-radius:999px;background:rgba(115,98,73,.08)}
+.lab-under button{border:0;background:transparent;border-radius:999px;padding:5px 10px;font:12px/1 var(--ui);color:var(--brown);cursor:pointer}
+.lab-under button[aria-pressed="true"]{background:#fff9ea;box-shadow:0 1px 3px rgba(80,60,40,.12)}
+.lab-actions{margin-left:auto;display:flex;align-items:center;gap:10px}
+.lab-note{font-size:11px;color:#968a7b}
+.lab-actions .replay{border:1px solid rgba(115,98,73,.28);background:transparent;border-radius:999px;padding:7px 16px;font:13px/1 var(--ui);color:var(--brown);cursor:pointer}
+.lab-actions .replay:hover{background:rgba(233,168,102,.16)}
+.stage{position:relative;flex:1;min-height:0;display:grid;place-items:center;padding:20px}
+.stage::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 30%,rgba(255,253,239,.55),transparent 62%);pointer-events:none}
+.phone{position:relative;height:min(917px,calc(100dvh - 100px));aspect-ratio:412/917;border-radius:30px;overflow:hidden;background:var(--paper);box-shadow:0 26px 60px -24px rgba(72,53,30,.5),0 0 0 1px rgba(80,60,40,.08);isolation:isolate}
+.phone iframe{display:block;width:100%;height:100%;border:0;background:var(--paper);transition:filter .72s cubic-bezier(.22,.61,.36,1),transform .72s cubic-bezier(.22,.61,.36,1)}
+.phone.booting iframe{filter:blur(11px) brightness(.995);transform:scale(1.02)}
+.splash{position:absolute;inset:0;z-index:2;overflow:hidden;background:var(--paper)}
+.art{position:absolute;overflow:visible;pointer-events:none}
+.art img{display:block;width:100%;height:100%}
+.art .layer{position:absolute;inset:0;width:100%;height:100%}
+.word{position:absolute;left:0;right:0;bottom:max(26px,env(safe-area-inset-bottom));display:grid;justify-items:center;gap:10px;pointer-events:none}
+.word .title{font-family:var(--serif);font-size:25px;line-height:1;letter-spacing:.44em;padding-left:.44em;color:var(--brown)}
+.word .rule{width:54px;height:1px;background:var(--accent);transform-origin:center}
+.word .sub{font-size:10px;line-height:1;letter-spacing:.2em;padding-left:.2em;color:var(--muted)}
+
+/* ───────── ① 卡牌翻转 ───────── */
+.cards-scene .card{position:absolute;opacity:0;transform-origin:50% 50%;backface-visibility:hidden;will-change:transform,filter}
+.cards-scene .card img{width:100%;height:100%}
+.cards-scene.play .card{opacity:1;animation:card-flip .58s cubic-bezier(.22,.68,.24,1) var(--delay) both}
+@keyframes card-flip{
+  0%{transform:perspective(900px) rotateY(-97deg) translateZ(28px);filter:drop-shadow(14px 12px 16px rgba(70,50,30,.2))}
+  62%{filter:drop-shadow(7px 7px 9px rgba(70,50,30,.13))}
+  100%{transform:perspective(900px) rotateY(0) translateZ(0);filter:drop-shadow(0 0 0 rgba(70,50,30,0))}
+}
+.cards-scene .lines,.cards-scene .flowers{opacity:0}
+.cards-scene.play .lines{animation:soft-in .72s ease-out .52s both}
+.cards-scene.play .flowers{animation:flowers-in .95s cubic-bezier(.2,.62,.26,1) .74s both}
+@keyframes soft-in{from{opacity:0;filter:blur(2.5px)}to{opacity:1;filter:blur(0)}}
+@keyframes flowers-in{from{opacity:0;transform:scale(.988) translateY(5px);filter:blur(8px)}to{opacity:1;transform:none;filter:blur(0)}}
+.cards-scene .word .title,.cards-scene .word .rule,.cards-scene .word .sub{opacity:0}
+.cards-scene.play .word .title{animation:word-in .62s cubic-bezier(.22,.61,.36,1) 1.2s both}
+.cards-scene.play .word .rule{animation:rule-in .55s cubic-bezier(.22,.61,.36,1) 1.42s both}
+.cards-scene.play .word .sub{animation:sub-in .5s ease-out 1.58s both}
+@keyframes word-in{from{opacity:0;transform:translateY(7px);filter:blur(2px)}to{opacity:1;transform:none;filter:blur(0)}}
+@keyframes rule-in{from{opacity:0;transform:scaleX(0)}to{opacity:1;transform:scaleX(1)}}
+@keyframes sub-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+.cards-scene.leaving{opacity:0;transform:scale(1.035);filter:blur(16px);transition:opacity .66s cubic-bezier(.4,0,.2,1),transform .72s cubic-bezier(.4,0,.2,1),filter .72s cubic-bezier(.4,0,.2,1)}
+.cards-scene{transition:opacity .5s ease-out,transform .6s ease-out,filter .6s ease-out}
+
+/* ───────── ② 水汽 · 三滴水 ───────── */
+.steam-scene{background:transparent}
+.steam-under{position:absolute;inset:0;background:var(--paper);will-change:opacity,filter}
+.steam-scene.home-mode .steam-under{display:none}
+.steam-scene.home-mode .word{display:none}
+.steam-under .word{transition:opacity .4s ease}
+.fog{
+  position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;
+  background:
+    radial-gradient(ellipse at 28% 10%,rgba(231,242,244,.27),transparent 62%),
+    linear-gradient(168deg,rgba(240,246,246,.23),rgba(252,250,243,.21));
+  -webkit-backdrop-filter:blur(15px) saturate(.84) brightness(1.03);
+  backdrop-filter:blur(15px) saturate(.84) brightness(1.03);
+  -webkit-mask:url(#wetMask);mask:url(#wetMask);
+  will-change:opacity;
+}
+.steam-scene.home-mode .fog{
+  background:
+    radial-gradient(ellipse at 28% 10%,rgba(231,242,244,.19),transparent 62%),
+    linear-gradient(168deg,rgba(240,246,246,.15),rgba(252,250,243,.13));
+  -webkit-backdrop-filter:blur(10px) saturate(.94) brightness(1.01);
+  backdrop-filter:blur(10px) saturate(.94) brightness(1.01);
+}
+.fog-grain,.fog-clouds,.fog-beads,.fog-drips,.fog-vignette{position:absolute;inset:0;pointer-events:none}
+.fog-drips i{position:absolute;width:1.4px;border-radius:1px;background:linear-gradient(to bottom,rgba(255,255,255,0),rgba(255,255,255,.55) 14%,rgba(130,122,106,.12));filter:blur(.3px);opacity:.5}
+.fog-drips i:nth-child(1){left:17%;top:5%;height:22%}
+.fog-drips i:nth-child(2){left:81%;top:22%;height:16%;rotate:.8deg}
+.fog-drips i:nth-child(3){left:34%;top:58%;height:24%;rotate:-.6deg}
+.fog-drips i:nth-child(4){left:61%;top:8%;height:13%;rotate:.5deg}
+.fog-grain{background-size:128px 128px;opacity:.55;mix-blend-mode:soft-light}
+.fog-clouds{background-size:100% 100%;opacity:.4;mix-blend-mode:soft-light;animation:fog-drift 18s ease-in-out infinite alternate}
+@keyframes fog-drift{from{transform:translate3d(-1.5%,-1%,0) scale(1.02)}to{transform:translate3d(1.5%,1.5%,0) scale(1.05)}}
+.fog-vignette{background:radial-gradient(ellipse at 50% 42%,transparent 46%,rgba(108,112,106,.14) 100%)}
+.fog-beads i{
+  position:absolute;border-radius:50%;pointer-events:none;
+  background:
+    radial-gradient(circle at 34% 28%,rgba(255,255,255,.98) 0 18%,rgba(255,255,255,.36) 40%,rgba(255,255,255,0) 64%),
+    radial-gradient(circle at 62% 78%,rgba(110,102,88,.34) 0 22%,rgba(255,255,255,.26) 56%,rgba(255,255,255,0) 74%);
+  box-shadow:0 1px 2px rgba(120,110,95,.16),inset 0 0 1px rgba(255,255,255,.6),0 0 0 .4px rgba(120,110,95,.10);
+}
+.drop-layer{position:absolute;inset:0;z-index:5;pointer-events:none}
+.bead{
+  position:absolute;left:0;top:0;will-change:transform,opacity;
+  border-radius:50% 50% 50% 50% / 59% 59% 41% 41%;
+  background:
+    radial-gradient(ellipse at 33% 24%,rgba(255,255,255,.98) 0 9%,rgba(255,255,255,.5) 22%,rgba(255,255,255,0) 44%),
+    radial-gradient(ellipse at 55% 70%,rgba(255,255,255,.08) 0 34%,rgba(92,106,108,.30) 72%,rgba(255,255,255,.5) 87%,rgba(255,255,255,0) 92%);
+  box-shadow:inset -2px -3px 4px rgba(90,75,55,.18),inset 1px 1px 2px rgba(255,255,255,.55),0 2px 6px rgba(90,75,55,.2),0 0 0 .6px rgba(90,78,60,.2);
+}
+.bead::after{
+  content:"";position:absolute;left:50%;bottom:88%;translate:-50% 0;width:1px;height:76px;
+  background:linear-gradient(to top,rgba(120,104,82,.34),rgba(120,104,82,0));opacity:var(--streak,0)
+}
+.impact-ring{position:absolute;left:0;top:0;border:1px solid rgba(255,255,255,.6);border-radius:50%;opacity:0;box-shadow:0 0 6px rgba(255,255,255,.25)}
+.splash-dot{position:absolute;left:0;top:0;width:3px;height:3px;border-radius:50%;background:rgba(255,255,255,.75);box-shadow:0 0 3px rgba(255,255,255,.45);opacity:0}
+
+@media (prefers-reduced-motion:reduce){
+  .cards-scene .card{opacity:1;transform:none;animation:none!important;filter:none}
+  .cards-scene .lines,.cards-scene .flowers{opacity:1;filter:none;transform:none;animation:none!important}
+  .cards-scene .word .title,.cards-scene .word .rule,.cards-scene .word .sub{opacity:1;transform:none;filter:none;animation:none!important}
+  .fog{display:none}
+  .drop-layer{display:none}
+}
+@media (max-width:640px){
+  .lab-bar{position:relative;left:auto;bottom:auto;translate:none;min-height:52px;padding:7px 10px;border-radius:0;background:rgba(255,253,239,.9);box-shadow:none;backdrop-filter:none;gap:8px}
+  .lab-title,.lab-note{display:none}
+  .lab-tabs button{padding:7px 11px}
+  .lab-under{gap:4px;font-size:11px}
+  .lab-under > span{display:none}
+  .lab-actions .replay{padding:7px 10px;font-size:12px}
+  .stage{position:relative;display:block;min-height:0;flex:1;padding:0;overflow:hidden}
+  .phone{position:absolute;inset:0;width:100%;height:100%;aspect-ratio:auto;border-radius:0;box-shadow:none}
+}
+</style>
+</head>
+<body>
+
+<!-- 液体的合并（goo）与边缘扰动（wobble）都在这张遮罩里完成 -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <filter id="wetGoo" x="-45%" y="-45%" width="190%" height="190%" color-interpolation-filters="sRGB">
+      <feGaussianBlur in="SourceGraphic" stdDeviation="8" result="blur"/>
+      <feColorMatrix in="blur" type="matrix"
+        values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 26 -10" result="goo"/>
+      <feComposite in="SourceGraphic" in2="goo" operator="atop"/>
+    </filter>
+    <filter id="wetWobble" x="-35%" y="-35%" width="170%" height="170%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.016 0.024" numOctaves="2" seed="8" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="7" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <g id="wetShapes" filter="url(#wetWobble)" fill="#000"></g>
+    <mask id="wetMask" maskUnits="userSpaceOnUse" x="-1200" y="-1200" width="3600" height="3600">
+      <rect x="-1200" y="-1200" width="3600" height="3600" fill="#fff"/>
+      <g filter="url(#wetGoo)">
+        <use href="#wetShapes"/>
+      </g>
+    </mask>
+  </defs>
+</svg>
+
+<div class="lab">
+  <header class="lab-bar">
+    <span class="lab-title">小家 · <b>开屏实验</b></span>
+    <nav class="lab-tabs" role="tablist" aria-label="开屏方案">
+      <button type="button" data-mode="cards" role="tab" aria-selected="true">① 卡牌翻转</button>
+      <button type="button" data-mode="steam" role="tab" aria-selected="false">② 水汽 · 三滴水</button>
+    </nav>
+    <div class="lab-under" id="underControl" hidden>
+      <span>水滴落在</span>
+      <div class="seg" role="group" aria-label="水滴底层">
+        <button type="button" data-underlay="art" aria-pressed="true">花图</button>
+        <button type="button" data-underlay="home" aria-pressed="false">首页</button>
+      </div>
+    </div>
+    <div class="lab-actions">
+      <span class="lab-note">3 滴 · 约 9 秒 · 点画面跳过</span>
+      <button type="button" class="replay" id="replay">↻ 重播</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="phone" id="phone">
+      <iframe id="appFrame" src="index.html?phone=1&no-boot=1" title="小家首页"></iframe>
+
+      <!-- ① 卡牌翻转 -->
+      <section class="splash cards-scene" id="cardsScene" aria-label="开屏：卡牌翻转" hidden>
+        <div class="art">
+          <div class="card" style="left:7.5%;top:81.66%;width:43.98%;height:2.64%;--delay:.1s"><img src="assets/card-bar.png" alt=""></div>
+          <div class="card" style="left:19.72%;top:74.89%;width:41.94%;height:6.43%;--delay:.19s"><img src="assets/card-rect.png" alt=""></div>
+          <div class="card" style="left:14.17%;top:34.77%;width:64.72%;height:33.74%;--delay:.28s"><img src="assets/card-mid.png" alt=""></div>
+          <div class="card" style="left:23.8%;top:15.87%;width:67.31%;height:17.36%;--delay:.37s"><img src="assets/card-top.png" alt=""></div>
+          <img class="layer lines" src="assets/card-lines.png" alt="">
+          <img class="layer flowers" src="assets/splash-flowers.webp" alt="">
+        </div>
+        <div class="word" aria-hidden="true">
+          <span class="title">小家</span>
+          <span class="rule"></span>
+          <span class="sub">正在回到小家</span>
+        </div>
+      </section>
+
+      <!-- ② 水汽 · 三滴水 -->
+      <section class="splash steam-scene" id="steamScene" aria-label="开屏：水汽玻璃" hidden>
+        <div class="steam-under" id="steamUnder">
+          <div class="art">
+            <img class="layer ink" src="assets/splash-ink-alpha.png" alt="">
+            <img class="layer flowers" src="assets/splash-flowers.webp" alt="">
+          </div>
+          <div class="word" aria-hidden="true">
+            <span class="title">小家</span>
+            <span class="rule"></span>
+            <span class="sub">正在回到小家</span>
+          </div>
+        </div>
+        <div class="fog" id="fog" aria-hidden="true">
+          <div class="fog-grain" id="fogGrain"></div>
+          <div class="fog-clouds" id="fogClouds"></div>
+          <div class="fog-beads" id="fogBeads"></div>
+          <div class="fog-drips"><i></i><i></i><i></i><i></i></div>
+          <div class="fog-vignette"></div>
+        </div>
+        <div class="drop-layer" id="dropLayer" aria-hidden="true"></div>
+      </section>
+    </div>
+  </main>
+</div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const phone = $('#phone');
+  const frame = $('#appFrame');
+  const cardsScene = $('#cardsScene');
+  const steamScene = $('#steamScene');
+  const steamUnder = $('#steamUnder');
+  const underControl = $('#underControl');
+  const tabs = [...document.querySelectorAll('[data-mode]')];
+  const underButtons = [...document.querySelectorAll('[data-underlay]')];
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const params = new URLSearchParams(location.search);
+  const NS = 'http://www.w3.org/2000/svg';
+
+  let mode = params.get('mode') === 'cards' ? 'cards' : 'steam';
+  let underlay = params.get('underlay') === 'home' ? 'home' : 'art';
+  let timers = [];
+  let started = false;
+  let finished = false;
+
+  const later = (fn, ms) => { const id = setTimeout(fn, ms); timers.push(id); return id; };
+  const clearTimers = () => { timers.forEach(clearTimeout); timers = []; };
+  const clamp01 = v => Math.min(1, Math.max(0, v));
+  const smoothstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  const easeInOutSine = t => .5 - .5 * Math.cos(Math.PI * t);
+  const easeOutSine = t => Math.sin(t * Math.PI / 2);
+  const easeOutCubic = t => 1 - Math.pow(1 - t, 3);
+
+  function seeded(seed) {
+    return function () {
+      seed |= 0; seed = seed + 0x6D2B79F5 | 0;
+      let t = Math.imul(seed ^ seed >>> 15, 1 | seed);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+
+  function layoutArt() {
+    const w = phone.clientWidth, h = phone.clientHeight;
+    const ratio = 1080 / 2350;
+    document.querySelectorAll('.art').forEach(art => {
+      const aw = Math.max(w, h * ratio);
+      const ah = aw / ratio;
+      art.style.width = aw.toFixed(2) + 'px';
+      art.style.height = ah.toFixed(2) + 'px';
+      art.style.left = ((w - aw) / 2).toFixed(2) + 'px';
+      art.style.top = ((h - ah) / 2).toFixed(2) + 'px';
+    });
+  }
+
+  function phoneBlur(on, instant = false) {
+    if (instant) {
+      frame.style.transition = 'none';
+      phone.classList.toggle('booting', on);
+      void frame.offsetWidth;
+      requestAnimationFrame(() => { frame.style.transition = ''; });
+    } else {
+      phone.classList.toggle('booting', on);
+    }
+  }
+
+  /* ══════════════ ① 卡牌 ══════════════ */
+  function playCards() {
+    stopSteam();
+    clearTimers();
+    started = false; finished = false;
+    cardsScene.hidden = false;
+    steamScene.hidden = true;
+    cardsScene.classList.remove('play', 'leaving');
+    phoneBlur(true, true);
+    void cardsScene.offsetWidth;
+    window.__labStarted = true;
+    started = true;
+    cardsScene.classList.add('play');
+    if (reduce) {
+      later(() => {
+        cardsScene.hidden = true;
+        phoneBlur(false);
+        finished = true; window.__labFinished = true;
+      }, 900);
+      return;
+    }
+    later(() => {
+      cardsScene.classList.add('leaving');
+      phoneBlur(false);
+    }, 2050);
+    later(() => {
+      cardsScene.hidden = true;
+      finished = true; window.__labFinished = true;
+    }, 2780);
+  }
+
+  /* ══════════════ ② 水汽 · 三滴水 ══════════════ */
+  const STEAM = {
+    fogFade: [6.35, 8.55],
+    underFade: [9.05, 9.65],
+    artEnd: 9.70,
+    homeEnd: 9.05,
+    drops: [
+      { x:.335, y:.455, size:18, fallAt:1.55, fallMs:.55, spreadMs:4.05, maxR:205,
+        slideAt:3.90, slideMs:2.55, dx:-.012, dy:.250, meander:8, seed:11, fade:[8.00,8.50] },
+      { x:.685, y:.265, size:15, fallAt:2.75, fallMs:.50, spreadMs:3.65, maxR:175,
+        slideAt:4.35, slideMs:3.00, dx:.015, dy:.380, meander:10, seed:27, fade:[8.20,8.70] },
+      { x:.505, y:.165, size:20, fallAt:4.00, fallMs:.48, spreadMs:3.45, maxR:238,
+        slideAt:5.60, slideMs:2.95, dx:.004, dy:.680, meander:6, seed:43, fade:[8.45,9.00] }
+    ]
+  };
+
+  const steam = {
+    W: 0, H: 0, drops: [], fog: null, under: null, layer: null,
+    time: 0, start: 0, playing: false, raf: 0, ended: false
+  };
+
+  function slidePos(cfg, p, W, H) {
+    const e = easeInOutSine(p);
+    return {
+      x: cfg.x * W + (cfg.dx || 0) * W * e + Math.sin(p * Math.PI * 2.4 + cfg.seed) * (cfg.meander || 0) * (p * (1 - p) * 4),
+      y: cfg.y * H + (cfg.dy || 0) * H * e
+    };
+  }
+
+  function buildSteam() {
+    layoutArt();
+    const W = phone.clientWidth, H = phone.clientHeight;
+    steam.W = W; steam.H = H;
+    steam.fog = $('#fog');
+    steam.under = steamUnder;
+    steam.layer = $('#dropLayer');
+
+    const group = $('#wetShapes');
+    const layer = steam.layer;
+    group.innerHTML = '';
+    layer.innerHTML = '';
+
+    steam.drops = STEAM.drops.map(cfg => {
+      const rnd = seeded(cfg.seed);
+      const bead = document.createElement('div');
+      bead.className = 'bead';
+      bead.style.width = (cfg.size * .82).toFixed(1) + 'px';
+      bead.style.height = cfg.size.toFixed(1) + 'px';
+      layer.appendChild(bead);
+
+      const ring = document.createElement('div');
+      ring.className = 'impact-ring';
+      layer.appendChild(ring);
+
+      const dots = [0, 1].map(() => {
+        const d = document.createElement('div');
+        d.className = 'splash-dot';
+        layer.appendChild(d);
+        return d;
+      });
+
+      const center = document.createElementNS(NS, 'circle');
+      center.setAttribute('fill', '#000');
+      group.appendChild(center);
+
+      const lobes = Array.from({ length: 9 }, (_, i) => {
+        const el = document.createElementNS(NS, 'circle');
+        el.setAttribute('fill', '#000');
+        group.appendChild(el);
+        return {
+          el,
+          ang: (i / 9) * Math.PI * 2 + rnd() * .5,
+          dist: .46 + rnd() * .18,
+          rad: .20 + rnd() * .16,
+          phase: rnd() * 6.283,
+          speed: (.25 + rnd() * .5) * (rnd() > .5 ? 1 : -1)
+        };
+      });
+
+      const trail = document.createElementNS(NS, 'path');
+      trail.setAttribute('fill', 'none');
+      trail.setAttribute('stroke', '#000');
+      trail.setAttribute('stroke-width', '16');
+      trail.setAttribute('stroke-linecap', 'round');
+      trail.setAttribute('stroke-linejoin', 'round');
+      group.appendChild(trail);
+
+      const beads = [0.24, 0.52, 0.79].map((p, i) => {
+        const el = document.createElementNS(NS, 'circle');
+        el.setAttribute('fill', '#000');
+        group.appendChild(el);
+        return { el, p, r: 10 + (i === 1 ? 4 : 0) + rnd() * 3 };
+      });
+
+      return { cfg, bead, ring, dots, center, lobes, trail, beads };
+    });
+
+    buildCondensation();
+  }
+
+  function buildCondensation() {
+    const wrap = $('#fogBeads');
+    wrap.innerHTML = '';
+    const rnd = seeded(7);
+    for (let i = 0; i < 76; i++) {
+      const b = document.createElement('i');
+      const big = i < 22;
+      const s = big ? 4.0 + rnd() * 4.6 : 1.3 + rnd() * 3.0;
+      b.style.left = (rnd() * 100).toFixed(2) + '%';
+      b.style.top = (rnd() * 100).toFixed(2) + '%';
+      b.style.width = s.toFixed(2) + 'px';
+      b.style.height = (s * 1.12).toFixed(2) + 'px';
+      b.style.opacity = (big ? .34 + rnd() * .26 : .14 + rnd() * .24).toFixed(2);
+      wrap.appendChild(b);
+    }
+
+    const grain = document.createElement('canvas');
+    grain.width = grain.height = 128;
+    const gx = grain.getContext('2d');
+    const img = gx.createImageData(128, 128);
+    const r2 = seeded(19);
+    for (let i = 0; i < 128 * 128; i++) {
+      img.data[i * 4] = 132;
+      img.data[i * 4 + 1] = 127;
+      img.data[i * 4 + 2] = 116;
+      img.data[i * 4 + 3] = r2() * 20;
+    }
+    gx.putImageData(img, 0, 0);
+    $('#fogGrain').style.backgroundImage = 'url(' + grain.toDataURL() + ')';
+
+    const clouds = document.createElement('canvas');
+    clouds.width = clouds.height = 200;
+    const cx = clouds.getContext('2d');
+    cx.filter = 'blur(16px)';
+    for (let i = 0; i < 46; i++) {
+      cx.fillStyle = i % 3 ? 'rgba(255,255,255,.13)' : 'rgba(170,165,150,.11)';
+      const rx = 16 + r2() * 48, ry = 10 + r2() * 30;
+      cx.beginPath();
+      cx.ellipse(r2() * 200, r2() * 200, rx, ry, r2() * Math.PI, 0, Math.PI * 2);
+      cx.fill();
+    }
+    $('#fogClouds').style.backgroundImage = 'url(' + clouds.toDataURL() + ')';
+  }
+
+  function resetSteam() {
+    cancelAnimationFrame(steam.raf);
+    steam.playing = false;
+    steam.ended = false;
+    steam.time = 0;
+    steam.fog.style.opacity = '1';
+    steamUnder.style.opacity = '1';
+    steamUnder.style.filter = 'none';
+    steamUnder.style.transition = '';
+    $('#dropLayer').style.opacity = '1';
+    if (steam.drops.length) {
+      steam.drops.forEach(d => {
+        d.bead.style.opacity = '0';
+        d.ring.style.opacity = '0';
+        d.dots.forEach(dot => dot.style.opacity = '0');
+      });
+    }
+  }
+
+  function renderSteam(t) {
+    const W = steam.W, H = steam.H;
+    if (!W || !H) return;
+
+    const fogFade = smoothstep(STEAM.fogFade[0], STEAM.fogFade[1], t);
+    const breathe = t < STEAM.fogFade[0] ? 1 - .012 + .012 * Math.sin(t * 1.15) : 1;
+    steam.fog.style.opacity = ((1 - fogFade) * breathe).toFixed(3);
+
+    if (underlay === 'art') {
+      const uf = smoothstep(STEAM.underFade[0], STEAM.underFade[1], t);
+      steamUnder.style.opacity = (1 - uf).toFixed(3);
+      steamUnder.style.filter = uf > .001 ? 'blur(' + (uf * 6).toFixed(2) + 'px)' : 'none';
+    }
+
+    for (const d of steam.drops) {
+      const cfg = d.cfg;
+      const impactT = cfg.fallAt + cfg.fallMs;
+      const sinceImpact = t - impactT;
+      let beadX = cfg.x * W, beadY = cfg.y * H;
+      let beadOp = 0, sx = 1, sy = 1, falling = false;
+
+      if (t >= cfg.fallAt && t < impactT) {
+        falling = true;
+        const p = clamp01((t - cfg.fallAt) / cfg.fallMs);
+        const e = p * p;
+        const startY = -50 - cfg.size;
+        beadY = startY + (cfg.y * H - startY) * e;
+        beadX = cfg.x * W + Math.sin(p * 3.2 + cfg.seed) * 1.6;
+        beadOp = smoothstep(0, .12, p);
+        sx = .90; sy = 1.20;
+      } else if (t >= impactT) {
+        const sp = clamp01((t - cfg.slideAt) / cfg.slideMs);
+        const pos = slidePos(cfg, sp, W, H);
+        beadX = pos.x; beadY = pos.y;
+        const fade = smoothstep(cfg.fade[0], cfg.fade[1], t);
+        beadOp = 1 - fade;
+        if (sinceImpact < .22) {
+          const q = sinceImpact / .22;
+          sx = 1 + .42 * Math.sin(q * Math.PI);
+          sy = 1 - .42 * Math.sin(q * Math.PI);
+        } else if (sp > .01 && sp < .99) {
+          sx = .92; sy = 1.12;
+        }
+      }
+
+      // 水滴本体
+      const b = d.bead;
+      b.style.opacity = beadOp.toFixed(3);
+      b.style.setProperty('--streak', falling ? '1' : '0');
+      b.style.transform = 'translate3d(' + beadX.toFixed(1) + 'px,' + beadY.toFixed(1) + 'px,0) translate(-50%,-50%) scale(' + sx.toFixed(3) + ',' + sy.toFixed(3) + ')';
+
+      // 落点波纹
+      const ring = d.ring;
+      if (sinceImpact >= 0 && sinceImpact < .8) {
+        const q = sinceImpact / .8;
+        const size = 8 + 78 * easeOutCubic(q);
+        ring.style.width = size.toFixed(1) + 'px';
+        ring.style.height = size.toFixed(1) + 'px';
+        ring.style.opacity = ((1 - q) * .55 * beadOp).toFixed(3);
+        ring.style.transform = 'translate3d(' + (cfg.x * W).toFixed(1) + 'px,' + (cfg.y * H).toFixed(1) + 'px,0) translate(-50%,-50%)';
+      } else {
+        ring.style.opacity = '0';
+      }
+
+      // 溅起的小水点
+      d.dots.forEach((dot, i) => {
+        if (sinceImpact >= 0 && sinceImpact < .55) {
+          const q = sinceImpact / .55;
+          const dir = i ? -1 : 1;
+          const dx = cfg.x * W + dir * (7 + 24 * q);
+          const dy = cfg.y * H - 26 * q + 46 * q * q;
+          dot.style.opacity = ((1 - q) * .8).toFixed(3);
+          dot.style.transform = 'translate3d(' + dx.toFixed(1) + 'px,' + dy.toFixed(1) + 'px,0) translate(-50%,-50%)';
+        } else {
+          dot.style.opacity = '0';
+        }
+      });
+
+      // 湿区
+      const spread = t >= impactT ? easeOutSine(clamp01((t - impactT) / cfg.spreadMs)) : 0;
+      const r = t >= impactT ? 15 + cfg.maxR * spread : 0;
+      const sp = clamp01((t - cfg.slideAt) / cfg.slideMs);
+      const pos = slidePos(cfg, sp, W, H);
+
+      if (r > 0) {
+        d.center.setAttribute('cx', pos.x.toFixed(1));
+        d.center.setAttribute('cy', pos.y.toFixed(1));
+        d.center.setAttribute('r', (r * .70).toFixed(1));
+
+        d.lobes.forEach(l => {
+          const ang = l.ang + l.speed * t * .06;
+          const dist = r * l.dist * (1 + .035 * Math.sin(t * .5 + l.phase));
+          const lr = Math.max(0, r * l.rad * (1 + .05 * Math.sin(t * .62 + l.phase)));
+          l.el.setAttribute('cx', (pos.x + Math.cos(ang) * dist).toFixed(1));
+          l.el.setAttribute('cy', (pos.y + Math.sin(ang) * dist * .92).toFixed(1));
+          l.el.setAttribute('r', lr.toFixed(1));
+        });
+      } else {
+        d.center.setAttribute('r', '0');
+        d.lobes.forEach(l => l.el.setAttribute('r', '0'));
+      }
+
+      // 滑落留下的水痕
+      if (sp > .006 && t >= cfg.slideAt) {
+        const pts = [];
+        const N = 14;
+        for (let j = 0; j <= N; j++) {
+          const p = sp * j / N;
+          const pp = slidePos(cfg, p, W, H);
+          pts.push(pp.x.toFixed(1) + ' ' + pp.y.toFixed(1));
+        }
+        d.trail.setAttribute('d', 'M' + pts.join(' L'));
+        d.trail.setAttribute('stroke-width', (15 + 2 * Math.sin(t * .7 + cfg.seed)).toFixed(1));
+      } else {
+        d.trail.setAttribute('d', '');
+      }
+
+      d.beads.forEach(bb => {
+        if (sp > bb.p) {
+          const pp = slidePos(cfg, bb.p, W, H);
+          bb.el.setAttribute('cx', pp.x.toFixed(1));
+          bb.el.setAttribute('cy', pp.y.toFixed(1));
+          bb.el.setAttribute('r', bb.r.toFixed(1));
+        } else {
+          bb.el.setAttribute('r', '0');
+        }
+      });
+    }
+  }
+
+  function steamTick(now) {
+    if (!steam.playing) return;
+    const t = (now - steam.start) / 1000;
+    steam.time = t;
+    renderSteam(t);
+    const end = underlay === 'home' ? STEAM.homeEnd : STEAM.artEnd;
+    if (t >= end) {
+      steam.playing = false;
+      steam.ended = true;
+      steamScene.hidden = true;
+      finished = true; window.__labFinished = true;
+      return;
+    }
+    steam.raf = requestAnimationFrame(steamTick);
+  }
+
+  function playSteam() {
+    clearTimers();
+    cancelAnimationFrame(steam.raf);
+    cardsScene.hidden = true;
+    cardsScene.classList.remove('play', 'leaving');
+    steamScene.hidden = false;
+    steamScene.classList.toggle('home-mode', underlay === 'home');
+    phoneBlur(false, true);
+    if (!steam.drops.length) buildSteam();
+    resetSteam();
+    steam.start = performance.now();
+    steam.playing = true;
+    started = true; finished = false;
+    window.__labStarted = true;
+
+    if (reduce) {
+      steam.playing = false;
+      renderSteam(STEAM.fogFade[1]);
+      if (underlay === 'art') {
+        later(() => {
+          steamUnder.style.transition = 'opacity .35s ease';
+          steamUnder.style.opacity = '0';
+        }, 500);
+      }
+      later(() => {
+        steamScene.hidden = true;
+        finished = true; window.__labFinished = true;
+      }, underlay === 'home' ? 700 : 950);
+      return;
+    }
+    steam.raf = requestAnimationFrame(steamTick);
+  }
+
+  function stopSteam() {
+    steam.playing = false;
+    cancelAnimationFrame(steam.raf);
+  }
+
+  window.steamSeek = ms => {
+    if (!steam.drops.length) buildSteam();
+    stopSteam();
+    steam.time = ms / 1000;
+    renderSteam(steam.time);
+  };
+  window.steamPlay = playSteam;
+
+  /* ══════════════ 实验页控制 ══════════════ */
+  function setMode(next, replay = true) {
+    mode = next === 'steam' ? 'steam' : 'cards';
+    tabs.forEach(b => b.setAttribute('aria-selected', String(b.dataset.mode === mode)));
+    underControl.hidden = mode !== 'steam';
+    document.documentElement.dataset.mode = mode;
+    if (!replay) return;
+    if (mode === 'cards') playCards(); else playSteam();
+  }
+
+  function setUnderlay(next, replay = true) {
+    underlay = next === 'home' ? 'home' : 'art';
+    underButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.underlay === underlay)));
+    document.documentElement.dataset.underlay = underlay;
+    if (replay && mode === 'steam') playSteam();
+  }
+
+  tabs.forEach(btn => btn.addEventListener('click', () => setMode(btn.dataset.mode)));
+  underButtons.forEach(btn => btn.addEventListener('click', () => setUnderlay(btn.dataset.underlay)));
+  $('#replay').addEventListener('click', () => { if (mode === 'cards') playCards(); else playSteam(); });
+  steamScene.addEventListener('click', () => {
+    if (mode !== 'steam' || !steam.playing || steam.time < .5) return;
+    steam.playing = false;
+    cancelAnimationFrame(steam.raf);
+    if (underlay === 'art') {
+      steamUnder.style.transition = 'opacity .3s ease, filter .3s ease';
+      steamUnder.style.opacity = '0';
+      steamUnder.style.filter = 'blur(5px)';
+    }
+    later(() => {
+      steamScene.hidden = true;
+      steam.fog.style.opacity = '0';
+      finished = true; window.__labFinished = true;
+    }, underlay === 'art' ? 330 : 120);
+  });
+  window.labReplay = () => { if (mode === 'cards') playCards(); else playSteam(); };
+  window.labMode = setMode;
+  window.addEventListener('resize', () => {
+    layoutArt();
+    if (mode === 'steam') { buildSteam(); playSteam(); }
+  });
+
+  layoutArt();
+  setMode(mode, false);
+  setUnderlay(underlay, false);
+
+  let ready = false;
+  const begin = () => {
+    if (ready) return;
+    ready = true;
+    layoutArt();
+    if (mode === 'cards') playCards(); else playSteam();
+  };
+  frame.addEventListener('load', () => setTimeout(begin, 180), { once: true });
+  setTimeout(begin, 2600);
+})();
+</script>
+</body>
+</html>
