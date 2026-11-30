@@ -9,6 +9,8 @@
 body { margin: 0; background: #e9e6df; color: #39342c; font: 13px -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif }
 main { min-height: 100dvh; display: grid; grid-template-columns: minmax(0,1fr); place-items: center; padding: 12px; overflow: hidden }
 .phone {
+  --phone-paper: #FFFDEF;
+  --phone-ink: #453F36;
   width: 412px;
   height: 917px;
   zoom: var(--scale, 1);
@@ -18,9 +20,9 @@ main { min-height: 100dvh; display: grid; grid-template-columns: minmax(0,1fr); 
   overflow: hidden;
   outline: 2px solid #504a42;
   box-shadow: 0 8px 30px #42392c30;
-  background: #FFFDEF;
+  background: var(--phone-paper);
 }
-iframe { display: block; width: 100%; height: 100%; border: 0; background: #FFFDEF }
+iframe { display: block; width: 100%; height: 100%; border: 0; background: var(--phone-paper) }
 .status { display: flex; align-items: center; padding: 0 18px; font-weight: 650 }
 .indicators { margin-left: auto; display: flex; align-items: center; gap: 7px }
 .signal { display: flex; align-items: end; gap: 2px }
@@ -36,12 +38,12 @@ iframe { display: block; width: 100%; height: 100%; border: 0; background: #FFFD
 .battery::before { content: ""; display: block; width: 82%; height: 100%; border-radius: 1px; background: currentColor }
 .battery::after { content: ""; position: absolute; top: 3px; right: -3px; width: 2px; height: 4px; border-radius: 0 1px 1px 0; background: currentColor }
 .gestures { display: grid; place-items: center }
-.phone.drawer-open .status { background: #c3bfb3 }
+.phone.drawer-open .status { background: color-mix(in srgb,var(--phone-ink) 26%,var(--phone-paper)) }
 @media (prefers-reduced-motion: no-preference) {
   .status { transition: background-color 180ms ease-out }
 }
-.phone.secondary-page .gestures { background: linear-gradient(180deg, rgba(255,253,239,0) 0%, rgba(255,253,239,.721154) 34.62%, #fffdef 100%) bottom / 100% 69px no-repeat }
-.phone.drawer-open .gestures { background: #fffdef }
+.phone.secondary-page .gestures { background: linear-gradient(180deg, transparent 0%, color-mix(in srgb,var(--phone-paper) 72%,transparent) 34.62%, var(--phone-paper) 100%) bottom / 100% 69px no-repeat }
+.phone.drawer-open .gestures { background: var(--phone-paper) }
 .gestures::before { content: ""; width: 108px; height: 4px; border-radius: 6px; background: #38342e }
 </style>
 <script>
@@ -89,6 +91,10 @@ window.addEventListener('message', event => {
   if (event.source !== prototype.contentWindow) return;
   if (location.protocol !== 'file:' && event.origin !== location.origin) return;
   if (event.data?.type !== 'juanjuan:phone-chrome') return;
+  for (const name of ['paper', 'ink']) {
+    const color = event.data[name];
+    if (/^#[a-f\d]{6}$/i.test(color)) phone.style.setProperty('--phone-' + name, color);
+  }
   phone.classList.toggle('drawer-open', event.data.drawerOpen === true);
   phone.classList.toggle('secondary-page', event.data.secondaryPage === true);
 });

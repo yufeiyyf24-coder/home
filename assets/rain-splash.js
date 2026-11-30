@@ -765,8 +765,19 @@
     started = true;
 
     if (reduceMotion) {
-      showFallback(900);
+      boot.remove();
       return;
+    }
+
+    try {
+      const key = 'juanjuan:rain-splash-seen';
+      if (sessionStorage.getItem(key)) {
+        boot.remove();
+        return;
+      }
+      sessionStorage.setItem(key, '1');
+    } catch {
+      // The intro still works when browser storage is disabled.
     }
 
     try {
@@ -791,6 +802,7 @@
     ['sharp', 'blur'].forEach(key => {
       const img = new Image();
       img.onload = () => {
+        if (finished) return;
         loaded++;
         if (loaded === 2) {
           try { initRain(images); }
